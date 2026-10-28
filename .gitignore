@@ -25,3 +25,6 @@ case-post/**/images/
 
 # oh-my-claudecode 도구 상태 (세션마다 새로 생김)
 .omc/
+
+# SNS 영상은 git에 넣지 않는다(보관소·Buffer가 들고 있음)
+blog-naver/**/*.mp4
