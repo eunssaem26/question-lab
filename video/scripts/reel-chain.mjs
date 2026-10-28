@@ -1,5 +1,5 @@
 // 블로그연쇄 캐러셀 HTML → 유튜브 쇼츠/릴스용 9:16 영상 (한 번에)
-// 사용법: node scripts/reel-chain.mjs <chain 폴더> [--audio <mp3 경로>] [--max 58]
+// 사용법: node scripts/reel-chain.mjs <chain 폴더> [--mood 차분|밝음|경쾌|따뜻] [--audio <mp3 경로>] [--max 58]
 //   예) node scripts/reel-chain.mjs ../blog-naver/chain/2026-10-26-224454056649
 // 결과: <chain 폴더>/shorts/shorts.mp4  (video/out/chain-<폴더이름>.mp4 복사본)
 // reel.mjs 는 site/public/cardnews/NN.html 만 받는다. 블로그연쇄 캐러셀(section.slide)은
@@ -73,14 +73,21 @@ if (total() > maxSec) {
   const k = maxSec / total();
   secs = secs.map((s) => Math.max(2.5, s * k));
 }
+// 음악: --audio 가 있으면 그 파일, 없으면 창고(audio-library.mjs)에서 덜 쓴 곡을 고르고 사용 기록, 창고가 비면 chain-default
 const audioArg = opt("--audio", null);
-let audioRel = null;
+let audioRel = null, audioNote = "없음(무음)";
 if (audioArg) {
-  const dst = resolve(videoRoot, "public/audio", `${id}.mp3`);
-  await copyFile(resolve(audioArg), dst);
-  audioRel = `audio/${id}.mp3`;
-} else if (await exists(resolve(videoRoot, "public/audio/chain-default.mp3"))) {
-  audioRel = "audio/chain-default.mp3";
+  await copyFile(resolve(audioArg), resolve(videoRoot, "public/audio", `${id}.mp3`));
+  audioRel = `audio/${id}.mp3`; audioNote = audioArg;
+} else {
+  const { pick } = await import("./audio-library.mjs");
+  const t = await pick({ mood: opt("--mood", null), forId: id });
+  if (t) {
+    await copyFile(t.path, resolve(videoRoot, "public/audio", `${id}.mp3`));
+    audioRel = `audio/${id}.mp3`; audioNote = `창고 ${t.file} (${t.mood}, ${t.title})`;
+  } else if (await exists(resolve(videoRoot, "public/audio/chain-default.mp3"))) {
+    audioRel = "audio/chain-default.mp3"; audioNote = "chain-default(창고 비어 있음)";
+  }
 }
 const config = {
   id, title: "", fps: FPS,
@@ -90,7 +97,7 @@ const config = {
 await mkdir(resolve(videoRoot, "public/config"), { recursive: true });
 const cfgPath = resolve(videoRoot, "public/config", `${id}.json`);
 await writeFile(cfgPath, JSON.stringify(config, null, 2), "utf8");
-console.log(`✅ 설정: ${cfgPath} · 카드 ${n}장 · 약 ${total().toFixed(1)}초 · 음악 ${audioRel ?? "없음(무음)"}`);
+console.log(`✅ 설정: ${cfgPath} · 카드 ${n}장 · 약 ${total().toFixed(1)}초 · 음악 ${audioNote}`);
 
 // 3. 렌더 → chain 폴더 shorts/
 await mkdir(resolve(videoRoot, "out"), { recursive: true });
